@@ -69,6 +69,21 @@ function WalletBackupPanel({
   const canContinue =
     showSeed && hasSavedOffline && confirmedBackup && !isFinishing;
 
+  const steps = [
+    {
+      label: "Reveal your recovery phrase",
+      done: showSeed,
+    },
+    {
+      label: "Copy or download a backup",
+      done: hasSavedOffline,
+    },
+    {
+      label: "Confirm you saved it offline",
+      done: confirmedBackup,
+    },
+  ];
+
   async function copySeedPhrase() {
     await navigator.clipboard.writeText(seedPhrase);
     setHasCopied(true);
@@ -107,12 +122,31 @@ function WalletBackupPanel({
 
       <Alert>
         <KeyRound className="size-4" />
-        <AlertTitle>Write it down or download a backup file</AlertTitle>
+        <AlertTitle>Complete all 3 steps below to open your wallet</AlertTitle>
         <AlertDescription>
           Do not store your phrase in screenshots, email, or chat. Keep it
           offline in a place only you can access.
         </AlertDescription>
       </Alert>
+
+      <ol className="space-y-2 rounded-lg border bg-secondary/20 p-4 text-sm">
+        {steps.map((step, index) => (
+          <li key={step.label} className="flex items-center gap-3">
+            <span
+              className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium ${
+                step.done
+                  ? "bg-primary text-primary-foreground"
+                  : "border border-border text-muted-foreground"
+              }`}
+            >
+              {step.done ? "✓" : index + 1}
+            </span>
+            <span className={step.done ? "text-foreground" : "text-muted-foreground"}>
+              {step.label}
+            </span>
+          </li>
+        ))}
+      </ol>
 
       {previewAddress ? (
         <div className="space-y-2">
@@ -193,9 +227,20 @@ function WalletBackupPanel({
         </Label>
       </div>
 
-      {!hasSavedOffline && showSeed ? (
+      {!showSeed ? (
         <p className="text-xs text-muted-foreground">
-          Copy the phrase or download the backup file to enable confirmation.
+          Start with step 1: click <strong className="text-foreground">Reveal</strong>{" "}
+          above to show your 12 words.
+        </p>
+      ) : !hasSavedOffline ? (
+        <p className="text-xs text-muted-foreground">
+          Step 2: click <strong className="text-foreground">Copy phrase</strong> or{" "}
+          <strong className="text-foreground">Download backup file</strong>, then
+          check the confirmation box.
+        </p>
+      ) : !confirmedBackup ? (
+        <p className="text-xs text-muted-foreground">
+          Step 3: check the confirmation box, then open your wallet.
         </p>
       ) : null}
 
