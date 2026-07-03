@@ -21,6 +21,17 @@ export async function getMonadAccount(
   return wallet.getAccount(accountIndex);
 }
 
+export async function previewWalletAddress(seedPhrase: string) {
+  const wallet = createMonadWallet(seedPhrase);
+
+  try {
+    const account = await wallet.getAccount(0);
+    return account.address;
+  } finally {
+    wallet.dispose();
+  }
+}
+
 export function generateSeedPhrase() {
   return WDK.getRandomSeedPhrase();
 }

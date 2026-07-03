@@ -1,12 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import { Copy, Eye, EyeOff, KeyRound, Plus, Upload } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  Copy,
+  Download,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Plus,
+  Upload,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { useWallet } from "@/context/wallet-context";
+import { previewWalletAddress } from "@/lib/wdk-client";
+import { downloadSeedPhraseBackup } from "@/lib/wallet-backup";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,26 +42,189 @@ function SeedWordGrid({ phrase, hidden }: { phrase: string; hidden: boolean }) {
   );
 }
 
-export function OnboardingPanel() {
-  const { createWallet, importWallet } = useWallet();
-  const [generatedSeed, setGeneratedSeed] = useState<string | null>(null);
-  const [importSeed, setImportSeed] = useState("");
+function WalletBackupPanel({
+  seedPhrase,
+  onComplete,
+  onCancel,
+}: {
+  seedPhrase: string;
+  onComplete: () => void;
+  onCancel: () => void;
+}) {
+  const { importWallet } = useWallet();
   const [showSeed, setShowSeed] = useState(false);
-  const [isCreating, setIsCreating] = useState(false);
-  const [isImporting, setIsImporting] = useState(false);
+  const [hasCopied, setHasCopied] = useState(false);
+  const [hasDownloaded, setHasDownloaded] = useState(false);
+  const [confirmedBackup, setConfirmedBackup] = useState(false);
+  const [previewAddress, setPreviewAddress] = useState<string | null>(null);
+  const [isFinishing, setIsFinishing] = useState(false);
 
-  async function handleCreateWallet() {
-    setIsCreating(true);
+  useEffect(() => {
+    previewWalletAddress(seedPhrase)
+      .then(setPreviewAddress)
+      .catch(() => setPreviewAddress(null));
+  }, [seedPhrase]);
+
+  const hasSavedOffline = hasCopied || hasDownloaded;
+  const canContinue =
+    showSeed && hasSavedOffline && confirmedBackup && !isFinishing;
+
+  async function copySeedPhrase() {
+    await navigator.clipboard.writeText(seedPhrase);
+    setHasCopied(true);
+    toast.success("Recovery phrase copied");
+  }
+
+  function handleDownloadBackup() {
+    downloadSeedPhraseBackup(seedPhrase, previewAddress);
+    setHasDownloaded(true);
+    toast.success("Backup file downloaded");
+  }
+
+  async function handleCompleteBackup() {
+    setIsFinishing(true);
 
     try {
-      const seedPhrase = await createWallet();
-      setGeneratedSeed(seedPhrase);
-      toast.success("Wallet created");
+      await importWallet(seedPhrase);
+      toast.success("Wallet backed up and ready");
+      onComplete();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to create wallet");
+      toast.error(error instanceof Error ? error.message : "Failed to finish setup");
     } finally {
-      setIsCreating(false);
+      setIsFinishing(false);
     }
+  }
+
+  return (
+    <section className="space-y-6 rounded-xl border bg-card p-6">
+      <div className="space-y-1">
+        <h2 className="text-lg font-semibold">Back up your wallet</h2>
+        <p className="text-sm text-muted-foreground">
+          Save your recovery phrase before using this wallet. Without it, you
+          cannot restore access if you lock the app or clear browser data.
+        </p>
+      </div>
+
+      <Alert>
+        <KeyRound className="size-4" />
+        <AlertTitle>Write it down or download a backup file</AlertTitle>
+        <AlertDescription>
+          Do not store your phrase in screenshots, email, or chat. Keep it
+          offline in a place only you can access.
+        </AlertDescription>
+      </Alert>
+
+      {previewAddress ? (
+        <div className="space-y-2">
+          <Label>Your wallet address</Label>
+          <code className="block rounded-lg border bg-secondary/40 px-3 py-2 font-mono text-sm break-all">
+            {previewAddress}
+          </code>
+        </div>
+      ) : null}
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <Label>Recovery phrase (12 words)</Label>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowSeed((value) => !value)}
+          >
+            {showSeed ? (
+              <>
+                <EyeOff className="size-4" />
+                Hide
+              </>
+            ) : (
+              <>
+                <Eye className="size-4" />
+                Reveal
+              </>
+            )}
+          </Button>
+        </div>
+
+        {!showSeed ? (
+          <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+            Reveal your phrase to continue. Make sure no one else can see your
+            screen.
+          </p>
+        ) : (
+          <SeedWordGrid phrase={seedPhrase} hidden={false} />
+        )}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={copySeedPhrase}
+          disabled={!showSeed}
+        >
+          <Copy className="size-4" />
+          Copy phrase
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleDownloadBackup}
+          disabled={!showSeed}
+        >
+          <Download className="size-4" />
+          Download backup file
+        </Button>
+      </div>
+
+      <div className="flex items-start gap-3 rounded-lg border bg-secondary/30 p-4">
+        <Checkbox
+          id="backup-confirm"
+          checked={confirmedBackup}
+          onCheckedChange={(checked) => setConfirmedBackup(checked === true)}
+          disabled={!showSeed || !hasSavedOffline}
+        />
+        <Label
+          htmlFor="backup-confirm"
+          className="cursor-pointer text-sm leading-relaxed font-normal"
+        >
+          I have saved my recovery phrase offline and understand that losing it
+          means permanent loss of wallet access.
+        </Label>
+      </div>
+
+      {!hasSavedOffline && showSeed ? (
+        <p className="text-xs text-muted-foreground">
+          Copy the phrase or download the backup file to enable confirmation.
+        </p>
+      ) : null}
+
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancel setup
+        </Button>
+        <Button
+          type="button"
+          className="sm:flex-1"
+          disabled={!canContinue}
+          onClick={handleCompleteBackup}
+        >
+          {isFinishing ? "Finishing setup…" : "I've backed up — open wallet"}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+export function OnboardingPanel() {
+  const { generateWallet, importWallet } = useWallet();
+  const [pendingSeed, setPendingSeed] = useState<string | null>(null);
+  const [importSeed, setImportSeed] = useState("");
+  const [isImporting, setIsImporting] = useState(false);
+
+  function handleStartCreateWallet() {
+    const seedPhrase = generateWallet();
+    setPendingSeed(seedPhrase);
   }
 
   async function handleImportWallet() {
@@ -66,70 +240,13 @@ export function OnboardingPanel() {
     }
   }
 
-  async function copySeedPhrase() {
-    if (!generatedSeed) {
-      return;
-    }
-
-    await navigator.clipboard.writeText(generatedSeed);
-    toast.success("Recovery phrase copied");
-  }
-
-  if (generatedSeed) {
+  if (pendingSeed) {
     return (
-      <section className="space-y-6 rounded-xl border bg-card p-6">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Back up your recovery phrase</h2>
-          <p className="text-sm text-muted-foreground">
-            Write these 12 words down offline. Anyone with this phrase can access
-            your funds.
-          </p>
-        </div>
-
-        <Alert>
-          <KeyRound className="size-4" />
-          <AlertTitle>MVP security notice</AlertTitle>
-          <AlertDescription>
-            This demo stores your phrase in browser local storage. Do not use
-            with real funds until you add encrypted storage or a hardware wallet.
-          </AlertDescription>
-        </Alert>
-
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <Label>Recovery phrase</Label>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowSeed((value) => !value)}
-            >
-              {showSeed ? (
-                <>
-                  <EyeOff className="size-4" />
-                  Hide
-                </>
-              ) : (
-                <>
-                  <Eye className="size-4" />
-                  Reveal
-                </>
-              )}
-            </Button>
-          </div>
-          <SeedWordGrid phrase={generatedSeed} hidden={!showSeed} />
-        </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Button type="button" variant="outline" onClick={copySeedPhrase}>
-            <Copy className="size-4" />
-            Copy phrase
-          </Button>
-          <Button type="button" className="sm:flex-1" onClick={() => setGeneratedSeed(null)}>
-            I saved it — open wallet
-          </Button>
-        </div>
-      </section>
+      <WalletBackupPanel
+        seedPhrase={pendingSeed}
+        onComplete={() => setPendingSeed(null)}
+        onCancel={() => setPendingSeed(null)}
+      />
     );
   }
 
@@ -150,17 +267,12 @@ export function OnboardingPanel() {
 
         <TabsContent value="create" className="mt-0 space-y-4 focus-visible:outline-none">
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Generates a fresh 12-word phrase and derives your Monad mainnet
-            address with Tether WDK.
+            Generates a fresh 12-word phrase. You will be asked to back it up
+            before the wallet is saved in this browser.
           </p>
-          <Button
-            type="button"
-            className="w-full"
-            onClick={handleCreateWallet}
-            disabled={isCreating}
-          >
+          <Button type="button" className="w-full" onClick={handleStartCreateWallet}>
             <Plus className="size-4" />
-            {isCreating ? "Creating wallet…" : "Create new wallet"}
+            Create new wallet
           </Button>
         </TabsContent>
 

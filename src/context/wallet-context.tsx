@@ -36,7 +36,7 @@ type WalletContextValue = {
   balanceRaw: bigint | null;
   isRefreshing: boolean;
   refreshBalance: () => Promise<void>;
-  createWallet: () => Promise<string>;
+  generateWallet: () => string;
   importWallet: (seedPhrase: string) => Promise<void>;
   lockWallet: () => void;
   sendMon: (to: string, amount: string) => Promise<string>;
@@ -117,11 +117,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const createWallet = useCallback(async () => {
-    const seedPhrase = generateSeedPhrase();
-    await unlockWallet(seedPhrase);
-    return seedPhrase;
-  }, [unlockWallet]);
+  const generateWallet = useCallback(() => {
+    return generateSeedPhrase();
+  }, []);
 
   const importWallet = useCallback(
     async (seedPhrase: string) => {
@@ -164,7 +162,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       balanceRaw,
       isRefreshing,
       refreshBalance,
-      createWallet,
+      generateWallet,
       importWallet,
       lockWallet,
       sendMon,
@@ -172,7 +170,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     [
       address,
       balanceRaw,
-      createWallet,
+      generateWallet,
       importWallet,
       isReady,
       isRefreshing,
