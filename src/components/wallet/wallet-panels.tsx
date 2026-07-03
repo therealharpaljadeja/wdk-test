@@ -1,21 +1,42 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import { ArrowUpRight, Copy, ExternalLink, RefreshCw } from "lucide-react";
+import {
+  ArrowUpRight,
+  Copy,
+  ExternalLink,
+  QrCode,
+  RefreshCw,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { useWallet } from "@/context/wallet-context";
 import { MONAD_MAINNET } from "@/lib/monad";
 import { truncateAddress } from "@/lib/format";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+
+function PanelSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-6 rounded-xl border bg-card p-6">
+      <div className="space-y-1">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <p className="text-sm text-muted-foreground">{description}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export function DashboardPanel() {
   const { address, balance, isRefreshing, refreshBalance } = useWallet();
@@ -30,73 +51,77 @@ export function DashboardPanel() {
   }
 
   return (
-    <Card className="border-violet-500/20 bg-card/80 backdrop-blur">
-      <CardHeader className="gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <CardTitle>Your balance</CardTitle>
-            <CardDescription>Live balance from Monad mainnet</CardDescription>
-          </div>
-          <Badge variant="secondary">{MONAD_MAINNET.name}</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="rounded-2xl border bg-gradient-to-br from-violet-500/10 via-background to-fuchsia-500/10 p-6">
+    <PanelSection
+      title="Balance"
+      description="Native MON on Monad mainnet"
+    >
+      <div className="flex items-end justify-between gap-4">
+        <div>
           <p className="text-sm text-muted-foreground">Available</p>
-          <div className="mt-2 flex items-end justify-between gap-4">
-            <p className="text-4xl font-semibold tracking-tight">
-              {balance} <span className="text-xl text-muted-foreground">{MONAD_MAINNET.symbol}</span>
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => refreshBalance()}
-              disabled={isRefreshing}
-            >
-              <RefreshCw className={`size-4 ${isRefreshing ? "animate-spin" : ""}`} />
+          <p className="mt-1 text-4xl font-semibold tabular-nums tracking-tight">
+            {balance}
+            <span className="ml-2 text-lg font-normal text-muted-foreground">
+              {MONAD_MAINNET.symbol}
+            </span>
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={() => refreshBalance()}
+          disabled={isRefreshing}
+          aria-label="Refresh balance"
+        >
+          <RefreshCw
+            className={`size-4 ${isRefreshing ? "motion-safe:animate-spin" : ""}`}
+          />
+        </Button>
+      </div>
+
+      <Separator />
+
+      <div className="space-y-3">
+        <Label>Wallet address</Label>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <code className="flex-1 rounded-lg border bg-secondary/40 px-3 py-2 font-mono text-sm break-all">
+            {address ?? "—"}
+          </code>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={copyAddress}>
+              <Copy className="size-4" />
+              Copy
             </Button>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <p className="text-sm font-medium">Wallet address</p>
-          <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="font-mono text-sm break-all">
-              {address ? truncateAddress(address, 6) : "—"}
-            </p>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={copyAddress}>
-                <Copy className="size-4" />
-                Copy
+            {address ? (
+              <Button type="button" variant="outline" size="sm" asChild>
+                <a
+                  href={`${MONAD_MAINNET.explorerUrl}/address/${address}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink className="size-4" />
+                  View
+                </a>
               </Button>
-              {address ? (
-                <Button type="button" variant="outline" size="sm" asChild>
-                  <a
-                    href={`${MONAD_MAINNET.explorerUrl}/address/${address}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <ExternalLink className="size-4" />
-                    Explorer
-                  </a>
-                </Button>
-              ) : null}
-            </div>
+            ) : null}
           </div>
         </div>
+        {address ? (
+          <p className="text-xs text-muted-foreground">
+            Short: {truncateAddress(address, 6)}
+          </p>
+        ) : null}
+      </div>
 
-        <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-          Need test MON? Fund this address from another wallet on Monad mainnet,
-          then refresh your balance.
-        </div>
-      </CardContent>
-    </Card>
+      <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
+        Send MON to this address from another wallet, then refresh your balance.
+      </p>
+    </PanelSection>
   );
 }
 
 export function SendPanel() {
-  const { sendMon } = useWallet();
+  const { sendMon, balance } = useWallet();
   const [recipient, setRecipient] = useState("");
   const [amount, setAmount] = useState("");
   const [txHash, setTxHash] = useState<string | null>(null);
@@ -121,66 +146,61 @@ export function SendPanel() {
   }
 
   return (
-    <Card className="border-violet-500/20 bg-card/80 backdrop-blur">
-      <CardHeader>
-        <CardTitle>Send MON</CardTitle>
-        <CardDescription>
-          Transfer native MON to any address on Monad mainnet.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="space-y-4" onSubmit={handleSend}>
-          <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="recipient">
-              Recipient address
-            </label>
-            <input
-              id="recipient"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              placeholder="0x..."
-              value={recipient}
-              onChange={(event) => setRecipient(event.target.value)}
-              required
-            />
-          </div>
+    <PanelSection
+      title="Send MON"
+      description="Transfer native MON to any address on Monad mainnet"
+    >
+      <form className="space-y-5" onSubmit={handleSend}>
+        <div className="space-y-2">
+          <Label htmlFor="recipient">Recipient address</Label>
+          <Input
+            id="recipient"
+            placeholder="0x…"
+            value={recipient}
+            onChange={(event) => setRecipient(event.target.value)}
+            className="font-mono"
+            required
+          />
+        </div>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="amount">
-              Amount
-            </label>
-            <input
-              id="amount"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              placeholder="0.01"
-              inputMode="decimal"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              required
-            />
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="amount">Amount</Label>
+            <span className="text-xs text-muted-foreground">
+              Available: {balance} {MONAD_MAINNET.symbol}
+            </span>
           </div>
+          <Input
+            id="amount"
+            placeholder="0.01"
+            inputMode="decimal"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            required
+          />
+        </div>
 
-          <Button type="submit" className="w-full" disabled={isSending}>
-            <ArrowUpRight className="size-4" />
-            {isSending ? "Sending..." : "Send MON"}
-          </Button>
-        </form>
+        <Button type="submit" className="w-full" disabled={isSending}>
+          <ArrowUpRight className="size-4" />
+          {isSending ? "Sending…" : "Send MON"}
+        </Button>
+      </form>
 
-        {txHash ? (
-          <div className="mt-4 rounded-xl border bg-muted/30 p-4 text-sm">
-            <p className="font-medium">Transaction hash</p>
-            <a
-              className="mt-2 inline-flex items-center gap-2 font-mono text-violet-400 break-all hover:underline"
-              href={`${MONAD_MAINNET.explorerUrl}/tx/${txHash}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {txHash}
-              <ExternalLink className="size-4 shrink-0" />
-            </a>
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
+      {txHash ? (
+        <div className="rounded-lg border bg-secondary/30 p-4 text-sm">
+          <p className="font-medium">Transaction hash</p>
+          <a
+            className="mt-2 inline-flex items-start gap-2 font-mono text-sm text-primary break-all hover:underline"
+            href={`${MONAD_MAINNET.explorerUrl}/tx/${txHash}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {txHash}
+            <ExternalLink className="mt-0.5 size-4 shrink-0" />
+          </a>
+        </div>
+      ) : null}
+    </PanelSection>
   );
 }
 
@@ -197,23 +217,26 @@ export function ReceivePanel() {
   }
 
   return (
-    <Card className="border-violet-500/20 bg-card/80 backdrop-blur">
-      <CardHeader>
-        <CardTitle>Receive MON</CardTitle>
-        <CardDescription>
-          Share this address to receive MON on Monad mainnet.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="rounded-2xl border bg-muted/30 p-6 text-center">
-          <p className="text-sm text-muted-foreground">Your Monad address</p>
-          <p className="mt-3 font-mono text-sm leading-7 break-all">{address}</p>
+    <PanelSection
+      title="Receive MON"
+      description="Share this address to receive MON on Monad mainnet"
+    >
+      <div className="flex flex-col items-center gap-4 rounded-lg border bg-secondary/30 px-4 py-8 text-center">
+        <div className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <QrCode className="size-7" aria-hidden="true" />
         </div>
-        <Button type="button" className="w-full" onClick={copyAddress}>
-          <Copy className="size-4" />
-          Copy address
-        </Button>
-      </CardContent>
-    </Card>
+        <div className="w-full space-y-2">
+          <p className="text-sm text-muted-foreground">Your address</p>
+          <code className="block font-mono text-sm leading-relaxed break-all">
+            {address}
+          </code>
+        </div>
+      </div>
+
+      <Button type="button" className="w-full" onClick={copyAddress}>
+        <Copy className="size-4" />
+        Copy address
+      </Button>
+    </PanelSection>
   );
 }
